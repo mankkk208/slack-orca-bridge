@@ -1,6 +1,7 @@
 {
   "my_slack_id": "U0XXXXXXXXX",
   "my_name": "Minh",
+  "home_repo": "slack-orca-bridge",
   "allowed": {
     "U0AAAAAAAAA": "anh A",
     "U0BBBBBBBBB": "chị B"

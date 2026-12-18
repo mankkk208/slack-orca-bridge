@@ -7,3 +7,7 @@ state.json
 *.tmp
 __pycache__/
 *.log
+# your knowledge base stays local; only the samples are tracked
+kb/*
+!kb/README.md
+!kb/example-faq.md

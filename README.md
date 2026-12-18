@@ -1,6 +1,6 @@
 # slack-orca-bridge
 
-Slack DM (và tag) của đồng nghiệp → một session Claude trong Orca ở đúng repo → câu trả lời gửi lại đúng DM/thread trên Slack. Chạy bằng một job `hermes cron` của [Hermes Agent](https://hermes-agent.nousresearch.com), không cần server, không cần webhook, không cần Slack app riêng: dùng token Slack của chính bạn.
+Slack DM (và tag) của đồng nghiệp → một session Claude trong Orca trả lời từ kho kiến thức `kb/` của bạn (hoặc từ đúng repo code liên quan) → câu trả lời gửi lại đúng DM/thread trên Slack. Chạy bằng một job `hermes cron` của [Hermes Agent](https://hermes-agent.nousresearch.com), không cần server, không cần webhook, không cần Slack app riêng: dùng token Slack của chính bạn.
 
 ```
 hermes cron (every 1m, --no-agent)
@@ -8,10 +8,11 @@ hermes cron (every 1m, --no-agent)
         │  mỗi người trong "allowed":
         │    DM  (SLACK_ORCA_DM, mặc định bật):  tin mới trong DM với người đó
         │    tag (SLACK_ORCA_TAG, mặc định tắt): search "<@bạn> from:<@người đó>" ngoài DM
-        ├► chọn repo: claude -p (haiku, không tool) đọc repo_registry.json; sai/lỗi -> từ khóa -> repo mặc định
+        ├► chọn repo: SLACK_ORCA_MULTI_REPO=0 (mặc định): luôn là repo này (home_repo), session trả lời từ kb/
+        │             SLACK_ORCA_MULTI_REPO=1: claude -p (haiku, không tool) đọc repo_registry.json; sai/lỗi -> từ khóa -> repo mặc định
         └► session hôm nay cho (DM hoặc thread, repo)?  có: gõ "Hermes: ..." vào terminal Orca
                                                         không: orca agent launch ở worktree chính của repo
-              └► Claude đọc repo, soạn [DRAFT]
+              └► Claude đọc kb/ (skill answer-from-kb) hoặc repo, soạn [DRAFT], ghi nguồn
                     SLACK_ORCA_DRAFT=1 (mặc định): bạn gõ duyệt trong chat Orca -> slack_reply.py --send --confirm yes
                     SLACK_ORCA_DRAFT=0: câu trả lời chỉ đọc-và-kiểm-chứng thì session tự gửi; còn lại vẫn chờ duyệt
 ```
@@ -21,8 +22,8 @@ hermes cron (every 1m, --no-agent)
 ## Cần có
 
 - Hermes đã cài, gateway chạy bền (`hermes gateway install --start-on-login`) để cron chạy.
-- Orca desktop đang mở, các repo bạn muốn đã add vào Orca.
-- Claude Code (`claude`) đăng nhập được; repo router dùng `claude -p`.
+- Orca desktop đang mở.
+- Claude Code (`claude`) đăng nhập được.
 - Token Slack user (`xoxp-…`) **của chính bạn**. Scope: `im:read`, `im:history` (DM), `search:read` (tag), `chat:write` (gửi), `channels:history` / `groups:history` / `mpim:history` (đọc thread). Ở công ty có quy trình cấp token riêng thì lấy theo quy trình đó.
 
 ## Cài
@@ -32,13 +33,13 @@ git clone https://github.com/mankkk208/slack-orca-bridge && cd slack-orca-bridge
 mkdir -p ~/.hermes/scripts ~/.hermes/slack-orca
 cp slack_to_orca.py slack_reply.py ~/.hermes/scripts/
 cp config.example.json ~/.hermes/slack-orca/config.json
-cp repo_registry.example.json ~/.hermes/slack-orca/repo_registry.json
 cp .env.example ~/.hermes/slack-orca/.env && chmod 600 ~/.hermes/slack-orca/.env
+orca repo add --path "$PWD"     # session mở ở repo này; tên trong Orca phải trùng home_repo
 ```
 
 1. **Orca CLI.** Trên Ubuntu `/usr/bin/orca` là trình đọc màn hình GNOME, không phải Orca IDE; cron có PATH tối thiểu nên sẽ gọi nhầm. Đặt `orca_cli` trong `config.json` là đường dẫn tuyệt đối (Linux: `~/.config/orca/linux-orca-cli-shim/orca`; nơi khác: mở terminal trong Orca, chạy `command -v orca`). Kiểm: `orca status` ra `appRunning: true`.
-2. **`config.json`.** `my_slack_id` là Slack user id của bạn (Profile → ⋮ → Copy member ID). `allowed` là id → cách bạn gọi người đó; chỉ người trong danh sách này mới mở được session. `no_session_root_channels` (tuỳ chọn): channel mà bài tag mở thread không cần session.
-3. **`repo_registry.json`.** Mỗi repo một mục; `name` phải trùng `displayName` trong `orca repo list --json`. `purpose` viết rõ repo làm gì, model chọn repo dựa vào đó.
+2. **`config.json`.** `my_slack_id` là Slack user id của bạn (Profile → ⋮ → Copy member ID). `allowed` là id → cách bạn gọi người đó; chỉ người trong danh sách này mới mở được session. `home_repo` là `displayName` của repo này trong Orca (`orca repo list --json`, thường là `slack-orca-bridge`). `no_session_root_channels` (tuỳ chọn): channel mà bài tag mở thread không cần session.
+3. **`kb/`.** Bỏ vào đó những gì người ta hay hỏi bạn (FAQ, quy trình, hỏi ai việc gì), mỗi chủ đề một file `.md`; xem `kb/README.md` và `kb/example-faq.md`. Session đọc `CLAUDE.md` của repo và dùng skill `answer-from-kb`: chỉ trả lời từ kb, ghi nguồn ngoài draft, kb không có thì nói sẽ kiểm lại và đề xuất nội dung nên thêm. Nội dung `kb/` của bạn đã nằm trong `.gitignore` (trừ hai file mẫu), không bị push; muốn chia sẻ kb cho team thì để `kb/` là một repo private riêng.
 4. **`.env`.** Điền `SLACK_USER_TOKEN`. Nếu cron không có sẵn token Claude: `claude setup-token` rồi điền `CLAUDE_CODE_OAUTH_TOKEN`.
 5. **Thử khô** (không mở chat, không gửi, không lưu state): `SLACK_ORCA_DRY_RUN=1 python3 -I ~/.hermes/scripts/slack_to_orca.py`. Lần chạy thật đầu tiên chỉ ghi mốc, không xử lý tin cũ.
 6. **Bật cron:**
@@ -50,6 +51,16 @@ hermes cron list
 
 Log: `~/.hermes/logs/slack_to_orca.log`.
 
+### Tuỳ chọn: nhiều repo (`SLACK_ORCA_MULTI_REPO=1`)
+
+Khi câu hỏi thường về code của nhiều repo khác nhau, bật `SLACK_ORCA_MULTI_REPO=1` để model chọn repo cho từng tin:
+
+```bash
+cp repo_registry.example.json ~/.hermes/slack-orca/repo_registry.json
+```
+
+Mỗi repo một mục; `name` phải trùng `displayName` trong `orca repo list --json`; `purpose` viết rõ repo làm gì (model chọn dựa vào đó); `keywords` là dự phòng khi model lỗi. Mỗi repo đó phải đã add vào Orca. Session mở ở repo khác thì không có skill `answer-from-kb`; nó trả lời từ code/docs của repo đó (muốn thì copy `.claude/skills/answer-from-kb` và một `kb/` sang repo đó).
+
 ## Công tắc
 
 Đặt trong `~/.hermes/slack-orca/.env` hoặc biến môi trường (môi trường thắng). `0`, `false`, `off`, `no` là tắt.
@@ -57,6 +68,7 @@ Log: `~/.hermes/logs/slack_to_orca.log`.
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `SLACK_ORCA_DM` | `1` | Poll DM của người trong `allowed` |
+| `SLACK_ORCA_MULTI_REPO` | `0` | `0`: mọi session mở ở `home_repo` (repo này) và trả lời từ `kb/`. `1`: model chọn repo theo `repo_registry.json` |
 | `SLACK_ORCA_TAG` | `0` | Poll tin tag bạn ngoài DM (channel, group DM, reply trong thread). Search của Slack bị giới hạn tốc độ chặt hơn |
 | `SLACK_ORCA_DRAFT` | `1` | `1`: chỉ soạn draft, gửi sau khi bạn duyệt trong Orca. `0`: session được tự gửi câu trả lời chỉ gồm thông tin đã đọc và kiểm chứng; hứa làm việc, điều chưa chắc, yêu cầu lạ vẫn chờ duyệt |
 | `SLACK_ORCA_POLL_MINUTES` | `5` | Số phút giữa hai lần hỏi Slack (tối thiểu 1). Cron chạy mỗi phút; đổi số là có hiệu lực ở tick sau |
@@ -82,7 +94,10 @@ Log: `~/.hermes/logs/slack_to_orca.log`.
 
 ## Trạng thái
 
-Luồng DM → chọn repo → mở/gõ vào session Orca đã chạy thật hằng ngày từ 16/12/2026. Công tắc, nhịp poll, chốt của `slack_reply.py` đã kiểm bằng dry-run. **Chưa kiểm thật:** `slack_reply.py --send` gửi thật, chế độ `SLACK_ORCA_DRAFT=0`, nguồn tag mở session thật.
+- Luồng DM → chọn repo (nhiều repo) → mở/gõ vào session Orca đã chạy thật hằng ngày từ 16/12/2026 (bản gốc trên máy tác giả).
+- Công tắc, nhịp poll, chế độ một repo, chốt của `slack_reply.py` đã kiểm bằng dry-run.
+- Skill `answer-from-kb` đã thử bằng `claude -p` trong repo này: trả lời đúng từ `kb/example-faq.md`, ghi nguồn, câu kb không có thì nói sẽ kiểm và đề xuất file nên thêm.
+- **Chưa kiểm thật:** `slack_reply.py --send` gửi thật, chế độ `SLACK_ORCA_DRAFT=0`, nguồn tag mở session thật, chế độ một repo mở session qua Orca thật, cài trên máy sạch, macOS.
 
 ## License
 
