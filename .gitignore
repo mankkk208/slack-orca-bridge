@@ -1,0 +1,9 @@
+.env
+*.env
+!.env.example
+config.json
+repo_registry.json
+state.json
+*.tmp
+__pycache__/
+*.log

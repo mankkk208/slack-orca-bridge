@@ -1,0 +1,15 @@
+{
+  "default": "my-main-repo",
+  "repos": [
+    {
+      "name": "my-main-repo",
+      "purpose": "Repo mặc định: việc hằng ngày, hỏi đáp chung. Tên phải trùng displayName của repo trong Orca (orca repo list).",
+      "keywords": ["support", "ticket"]
+    },
+    {
+      "name": "my-web-app",
+      "purpose": "Web app Next.js của team: UI, API route, deploy. Chọn khi tin nói về giao diện, trang, API của app này.",
+      "keywords": ["web", "frontend", "api"]
+    }
+  ]
+}
