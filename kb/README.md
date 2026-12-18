@@ -1,6 +1,6 @@
 # kb/: kiến thức để session trả lời Slack
 
-Session Claude do slack-orca-bridge mở (khi `SLACK_ORCA_MULTI_REPO=0`) chạy trong repo này và trả lời từ thư mục `kb/`, theo skill `.claude/skills/answer-from-kb`.
+Session Claude do slack-orca-bridge mở (mode mặc định `SLACK_ORCA_REPO_MODE=self`) chạy trong repo này và trả lời từ thư mục `kb/`, theo skill `.claude/skills/answer-from-kb`.
 
 Bỏ vào đây những gì người ta hay hỏi bạn:
 

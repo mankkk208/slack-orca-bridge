@@ -13,9 +13,9 @@ Flow:
     tag: search.messages "<@you> from:<@sender>" outside DMs (channels, group DMs, thread replies);
          a ts missing from the previous result is new
     -> keep plain messages with text written by that sender
-    -> pick the repo: SLACK_ORCA_MULTI_REPO off -> config "home_repo" (this repo; the session answers from kb/);
-       on -> one-shot `claude -p` (no tools) over repo_registry.json, answer must be a registry name,
-       otherwise keywords, otherwise the default repo
+    -> pick the repo by SLACK_ORCA_REPO_MODE: self -> "home_repo" (the session answers from kb/);
+       target -> "target_repo"; multi -> one-shot `claude -p` (no tools) over repo_registry.json, the answer
+       must be a registry name, otherwise keywords, otherwise the default repo
     -> session already open today for (DM or channel+thread, repo)? type "Hermes: ..." into its terminal;
        else `orca agent launch` in that repo's main worktree
     -> over the opens-per-hour cap: stop, the marker is not advanced, the next tick retries
@@ -24,7 +24,7 @@ The first run only records what already exists, so the backlog is never processe
 
 Files (all under ~/.hermes/slack-orca/ unless overridden):
   config.json         who is allowed, your Slack id, models, caps (see config.example.json)
-  repo_registry.json  what each Orca repo does (only with SLACK_ORCA_MULTI_REPO=1)
+  repo_registry.json  what each Orca repo does (only with SLACK_ORCA_REPO_MODE=multi)
   .env                SLACK_USER_TOKEN=xoxp-... (chmod 600; never commit it)
   state.json          markers and today's sessions (written by this script)
 
@@ -33,8 +33,11 @@ Switches (process environment first, then the private .env; "0", "false", "off",
   SLACK_ORCA_TAG=0           poll tags of you by allowed senders, outside DMs (default off; needs search:read)
   SLACK_ORCA_DRAFT=1         draft only, send after you approve (default on); 0 = the session may reply itself
   SLACK_ORCA_POLL_MINUTES=5  minutes between Slack polls (default 5, minimum 1)
-  SLACK_ORCA_MULTI_REPO=0    0 (default): every session opens in config "home_repo" (this repo, answering from
-                             kb/); 1: a model picks the repo from repo_registry.json
+  SLACK_ORCA_REPO_MODE=self  where sessions open, one mode at a time:
+                               self   (default) config "home_repo", this repo, answering from kb/
+                               target config "target_repo", one fixed repo of yours, answering from its code/docs
+                               multi  a model picks the repo per message from repo_registry.json
+                             any other value: nothing opens, the log says why
 Env only: SLACK_ORCA_DIR=<dir> moves all of the above; SLACK_ORCA_DRY_RUN=1 logs the decision and prints the
 prompt without opening, typing or saving state.
 """
@@ -63,6 +66,7 @@ DEFAULTS = {
     "my_slack_id": "",
     "my_name": "tôi",
     "home_repo": "slack-orca-bridge",
+    "target_repo": "",
     "allowed": {},
     "no_session_root_channels": [],
     "orca_cli": "~/.config/orca/linux-orca-cli-shim/orca",
@@ -161,6 +165,14 @@ def switch(name: str, default: bool) -> bool:
     if value is None or not value.strip():
         return default
     return value.strip().lower() not in {"0", "false", "off", "no"}
+
+
+REPO_MODES = ("self", "target", "multi")
+
+
+def repo_mode() -> str:
+    """Return SLACK_ORCA_REPO_MODE lower-cased ("self" when unset); may be an invalid value, checked by the caller."""
+    return (env_value("SLACK_ORCA_REPO_MODE") or "self").strip().lower()
 
 
 def load_config() -> dict:
@@ -530,12 +542,13 @@ def deliver(cfg: dict, state: dict, base: str, name: str, todo: list[dict], cont
     """
     day = time.strftime("%Y-%m-%d")
     sessions = state["sessions"] = {k: v for k, v in state.get("sessions", {}).items() if k.endswith(day)}
-    if switch("SLACK_ORCA_MULTI_REPO", False):
+    mode = repo_mode()
+    if mode == "multi":
         default, repos = load_registry()
         today = [(v.get("at", 0), k.split("|")[1]) for k, v in sessions.items() if k.startswith(base + "|")]
         repo_name = classify_repo(cfg, todo, context, default, repos, max(today)[1] if today else None)
     else:
-        repo_name = cfg["home_repo"]
+        repo_name = cfg["target_repo"] if mode == "target" else cfg["home_repo"]
     key = f"{base}|{repo_name}|{day}"
     handle = (sessions.get(key) or {}).get("handle")
     if dry:
@@ -621,6 +634,13 @@ def main() -> int:
         cfg = load_config()
     except RuntimeError as exc:
         log(f"error: {exc}")
+        return 0
+    mode = repo_mode()
+    if mode not in REPO_MODES:
+        log(f"error: SLACK_ORCA_REPO_MODE={mode!r} is not one of {', '.join(REPO_MODES)}; nothing polled")
+        return 0
+    if mode == "target" and not cfg.get("target_repo"):
+        log("error: SLACK_ORCA_REPO_MODE=target needs target_repo in config.json; nothing polled")
         return 0
     sources = [f for f, on in ((process_dm, switch("SLACK_ORCA_DM", True)),
                                 (process_tags, switch("SLACK_ORCA_TAG", False))) if on]

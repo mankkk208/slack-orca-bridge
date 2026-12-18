@@ -8,8 +8,10 @@ hermes cron (every 1m, --no-agent)
         │  mỗi người trong "allowed":
         │    DM  (SLACK_ORCA_DM, mặc định bật):  tin mới trong DM với người đó
         │    tag (SLACK_ORCA_TAG, mặc định tắt): search "<@bạn> from:<@người đó>" ngoài DM
-        ├► chọn repo: SLACK_ORCA_MULTI_REPO=0 (mặc định): luôn là repo này (home_repo), session trả lời từ kb/
-        │             SLACK_ORCA_MULTI_REPO=1: claude -p (haiku, không tool) đọc repo_registry.json; sai/lỗi -> từ khóa -> repo mặc định
+        ├► chọn repo theo SLACK_ORCA_REPO_MODE (mỗi lúc một mode):
+        │     self   (mặc định): repo này (home_repo), session trả lời từ kb/
+        │     target: luôn là target_repo trong config, session trả lời từ code/docs repo đó
+        │     multi:  claude -p (haiku, không tool) đọc repo_registry.json; sai/lỗi -> từ khóa -> repo mặc định
         └► session hôm nay cho (DM hoặc thread, repo)?  có: gõ "Hermes: ..." vào terminal Orca
                                                         không: orca agent launch ở worktree chính của repo
               └► Claude đọc kb/ (skill answer-from-kb) hoặc repo, soạn [DRAFT], ghi nguồn
@@ -51,15 +53,25 @@ hermes cron list
 
 Log: `~/.hermes/logs/slack_to_orca.log`.
 
-### Tuỳ chọn: nhiều repo (`SLACK_ORCA_MULTI_REPO=1`)
+### Chọn nơi mở session: `SLACK_ORCA_REPO_MODE`
 
-Khi câu hỏi thường về code của nhiều repo khác nhau, bật `SLACK_ORCA_MULTI_REPO=1` để model chọn repo cho từng tin:
+Mỗi lúc chỉ chạy một mode. Giá trị khác ba mode dưới thì script không poll gì và ghi lỗi vào log.
+
+| Mode | Session mở ở | Trả lời từ | Cần thêm |
+|---|---|---|---|
+| `self` (mặc định) | repo này (`home_repo`) | `kb/` qua skill `answer-from-kb` | điền `kb/` |
+| `target` | `target_repo` trong `config.json` (một repo của bạn đã add vào Orca) | code/docs của repo đó | `"target_repo": "<displayName trong Orca>"`; thiếu thì script không poll |
+| `multi` | repo do model chọn cho từng tin | code/docs của repo được chọn | `repo_registry.json` (dưới) |
+
+Mode `target` và `multi` mở session ở repo khác, nên không có `CLAUDE.md` và skill `answer-from-kb` của repo này. Muốn session ở đó cũng trả lời từ kb thì copy `.claude/skills/answer-from-kb` và một thư mục `kb/` sang repo đó, rồi thêm một dòng trỏ tới skill trong `CLAUDE.md` của nó.
+
+**Mode `multi`:**
 
 ```bash
 cp repo_registry.example.json ~/.hermes/slack-orca/repo_registry.json
 ```
 
-Mỗi repo một mục; `name` phải trùng `displayName` trong `orca repo list --json`; `purpose` viết rõ repo làm gì (model chọn dựa vào đó); `keywords` là dự phòng khi model lỗi. Mỗi repo đó phải đã add vào Orca. Session mở ở repo khác thì không có skill `answer-from-kb`; nó trả lời từ code/docs của repo đó (muốn thì copy `.claude/skills/answer-from-kb` và một `kb/` sang repo đó).
+Mỗi repo một mục; `name` phải trùng `displayName` trong `orca repo list --json`; `purpose` viết rõ repo làm gì (model chọn dựa vào đó); `keywords` là dự phòng khi model lỗi; `default` là repo dùng khi không chắc. Mọi repo trong đó phải đã add vào Orca.
 
 ## Công tắc
 
@@ -68,7 +80,7 @@ Mỗi repo một mục; `name` phải trùng `displayName` trong `orca repo list
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `SLACK_ORCA_DM` | `1` | Poll DM của người trong `allowed` |
-| `SLACK_ORCA_MULTI_REPO` | `0` | `0`: mọi session mở ở `home_repo` (repo này) và trả lời từ `kb/`. `1`: model chọn repo theo `repo_registry.json` |
+| `SLACK_ORCA_REPO_MODE` | `self` | `self`: repo này + `kb/`. `target`: luôn `target_repo`. `multi`: model chọn repo theo `repo_registry.json` |
 | `SLACK_ORCA_TAG` | `0` | Poll tin tag bạn ngoài DM (channel, group DM, reply trong thread). Search của Slack bị giới hạn tốc độ chặt hơn |
 | `SLACK_ORCA_DRAFT` | `1` | `1`: chỉ soạn draft, gửi sau khi bạn duyệt trong Orca. `0`: session được tự gửi câu trả lời chỉ gồm thông tin đã đọc và kiểm chứng; hứa làm việc, điều chưa chắc, yêu cầu lạ vẫn chờ duyệt |
 | `SLACK_ORCA_POLL_MINUTES` | `5` | Số phút giữa hai lần hỏi Slack (tối thiểu 1). Cron chạy mỗi phút; đổi số là có hiệu lực ở tick sau |
@@ -95,9 +107,9 @@ Mỗi repo một mục; `name` phải trùng `displayName` trong `orca repo list
 ## Trạng thái
 
 - Luồng DM → chọn repo (nhiều repo) → mở/gõ vào session Orca đã chạy thật hằng ngày từ 16/12/2026 (bản gốc trên máy tác giả).
-- Công tắc, nhịp poll, chế độ một repo, chốt của `slack_reply.py` đã kiểm bằng dry-run.
+- Công tắc, nhịp poll, ba mode chọn repo (gồm giá trị sai và `target` thiếu `target_repo`), chốt của `slack_reply.py` đã kiểm bằng dry-run.
 - Skill `answer-from-kb` đã thử bằng `claude -p` trong repo này: trả lời đúng từ `kb/example-faq.md`, ghi nguồn, câu kb không có thì nói sẽ kiểm và đề xuất file nên thêm.
-- **Chưa kiểm thật:** `slack_reply.py --send` gửi thật, chế độ `SLACK_ORCA_DRAFT=0`, nguồn tag mở session thật, chế độ một repo mở session qua Orca thật, cài trên máy sạch, macOS.
+- **Chưa kiểm thật:** `slack_reply.py --send` gửi thật, chế độ `SLACK_ORCA_DRAFT=0`, nguồn tag mở session thật, mode `self`/`target` mở session qua Orca thật, cài trên máy sạch, macOS.
 
 ## License
 
