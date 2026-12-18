@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Repo này là slack-orca-bridge: script Hermes poll Slack, mở session Claude trong Orca, gửi câu trả lời lại Slack. Code: `slack_to_orca.py` (poller), `slack_reply.py` (gửi, có chốt). Hướng dẫn cài: `README.md`.
+Repo này là slack-orca-bridge: script Hermes poll Slack, mở session Claude trong Orca, gửi câu trả lời lại Slack. Code: `slack_to_orca.py` (poller), `slack_reply.py` (gửi, có chốt). Hướng dẫn cài cho người: `README.md`. **Được nhờ cài/cập nhật/gỡ: làm theo `INSTALL.md`, kiểm bằng `python3 -I doctor.py`.**
 
 ## Session mở từ Slack
 
@@ -13,4 +13,4 @@ Tin đầu tiên bắt đầu bằng `Hermes: Slack DM mới từ ...` hoặc `H
 
 ## Session thường (người dùng tự mở để sửa code)
 
-Làm việc bình thường với code. Không commit `.env`, `config.json`, `repo_registry.json`, `state.json` hay nội dung `kb/` ngoài hai file mẫu; repo này public.
+Làm việc bình thường với code. Code chỉ dùng thư viện chuẩn Python 3.10+. Không commit `.env`, `config.json`, `repo_registry.json`, `state.json` hay nội dung `kb/` ngoài hai file mẫu; repo này public.

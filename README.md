@@ -19,6 +19,8 @@ hermes cron (every 1m, --no-agent)
                     SLACK_ORCA_DRAFT=0: câu trả lời chỉ đọc-và-kiểm-chứng thì session tự gửi; còn lại vẫn chờ duyệt
 ```
 
+> **Agent cài thay bạn?** Bảo agent: *"Cài slack-orca-bridge theo INSTALL.md trong https://github.com/mankkk208/slack-orca-bridge"*. `INSTALL.md` là runbook từng bước cho agent (chỗ nào phải hỏi bạn đều ghi rõ), `doctor.py` kiểm cài đặt chỉ đọc.
+
 Đã chạy trên Ubuntu 26.04, Hermes v0.22.7, Orca desktop, Claude Code. macOS/Windows chưa thử (đường dẫn Orca CLI khác, xem bước 1).
 
 ## Cần có
@@ -43,7 +45,7 @@ orca repo add --path "$PWD"     # session mở ở repo này; tên trong Orca ph
 2. **`config.json`.** `my_slack_id` là Slack user id của bạn (Profile → ⋮ → Copy member ID). `allowed` là id → cách bạn gọi người đó; chỉ người trong danh sách này mới mở được session. `home_repo` là `displayName` của repo này trong Orca (`orca repo list --json`, thường là `slack-orca-bridge`). `no_session_root_channels` (tuỳ chọn): channel mà bài tag mở thread không cần session.
 3. **`kb/`.** Bỏ vào đó những gì người ta hay hỏi bạn (FAQ, quy trình, hỏi ai việc gì), mỗi chủ đề một file `.md`; xem `kb/README.md` và `kb/example-faq.md`. Session đọc `CLAUDE.md` của repo và dùng skill `answer-from-kb`: chỉ trả lời từ kb, ghi nguồn ngoài draft, kb không có thì nói sẽ kiểm lại và đề xuất nội dung nên thêm. Nội dung `kb/` của bạn đã nằm trong `.gitignore` (trừ hai file mẫu), không bị push; muốn chia sẻ kb cho team thì để `kb/` là một repo private riêng.
 4. **`.env`.** Điền `SLACK_USER_TOKEN`. Nếu cron không có sẵn token Claude: `claude setup-token` rồi điền `CLAUDE_CODE_OAUTH_TOKEN`.
-5. **Thử khô** (không mở chat, không gửi, không lưu state): `SLACK_ORCA_DRY_RUN=1 python3 -I ~/.hermes/scripts/slack_to_orca.py`. Lần chạy thật đầu tiên chỉ ghi mốc, không xử lý tin cũ.
+5. **Kiểm:** `python3 -I doctor.py` (chỉ đọc, in PASS/WARN/FAIL từng mục, dòng cuối phải là `RESULT OK`). **Thử khô** (không mở chat, không gửi, không lưu state): `SLACK_ORCA_DRY_RUN=1 python3 -I ~/.hermes/scripts/slack_to_orca.py`. Lần chạy thật đầu tiên chỉ ghi mốc, không xử lý tin cũ.
 6. **Bật cron:**
 
 ```bash
