@@ -28,7 +28,7 @@ hermes cron (every 1m, --no-agent)
 ## Cài
 
 ```bash
-git clone https://github.com/<you>/slack-orca-bridge && cd slack-orca-bridge
+git clone https://github.com/mankkk208/slack-orca-bridge && cd slack-orca-bridge
 mkdir -p ~/.hermes/scripts ~/.hermes/slack-orca
 cp slack_to_orca.py slack_reply.py ~/.hermes/scripts/
 cp config.example.json ~/.hermes/slack-orca/config.json
